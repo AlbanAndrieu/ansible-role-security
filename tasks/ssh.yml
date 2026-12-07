@@ -1,4 +1,11 @@
 ---
+- name: Require explicit approval before applying crypto policy
+  assert:
+    that:
+      - security_ssh_crypto_approved | bool
+      - security_ssh_crypto_min_rsa_bits | int >= 3072
+  when: security_ssh_crypto_enforce | bool
+
 - name: Ensure SSH daemon is running.
   service:
     name: "{{ security_sshd_name }}"
@@ -11,7 +18,7 @@
     line: "{{ item.line }}"
     state: present
     validate: 'sshd -T -f %s'
-    mode: 0644
+    mode: "0600"
   with_items:
     - regexp: "^PasswordAuthentication"
       line: "PasswordAuthentication {{ security_ssh_password_authentication }}"
@@ -39,7 +46,7 @@
     state: present
     create: true
     validate: 'sshd -T -f %s'
-    mode: 0644
+    mode: "0600"
   when: security_ssh_allowed_users | length > 0
   notify: restart ssh
 
@@ -51,8 +58,26 @@
     state: present
     create: true
     validate: 'sshd -T -f %s'
-    mode: 0644
+    mode: "0600"
   when: security_ssh_allowed_groups | length > 0
+  notify: restart ssh
+
+- name: Apply reviewed SSH baseline at beginning of global configuration
+  blockinfile:
+    path: "{{ security_ssh_config_path }}"
+    insertbefore: BOF
+    marker: "# {mark} NABLA SSH CRYPTO POLICY"
+    backup: true
+    mode: "0600"
+    validate: 'sshd -t -f %s'
+    block: |
+      Ciphers -3des-cbc,*-cbc,arcfour*,none
+      KexAlgorithms -diffie-hellman-group1-sha1,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1
+      MACs -hmac-md5*,hmac-sha1-96*,umac-64*,none
+      HostKeyAlgorithms -ssh-dss*,ssh-rsa,ssh-rsa-cert-v01@openssh.com
+      PubkeyAcceptedAlgorithms -ssh-dss*,ssh-rsa,ssh-rsa-cert-v01@openssh.com
+      RequiredRSASize {{ security_ssh_crypto_min_rsa_bits }}
+  when: security_ssh_crypto_enforce | bool
   notify: restart ssh
 
 - name: Add configured user accounts to passwordless sudoers.
