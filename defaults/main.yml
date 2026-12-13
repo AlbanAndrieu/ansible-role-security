@@ -27,3 +27,8 @@ security_autoupdate_mail_on_error: true
 
 security_fail2ban_enabled: true
 security_fail2ban_custom_configuration_template: "jail.local.j2"
+
+# Opt-in crypto policy; no reload without explicit operator approval.
+security_ssh_crypto_enforce: false
+security_ssh_crypto_approved: false
+security_ssh_crypto_min_rsa_bits: 3072

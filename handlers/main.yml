@@ -3,6 +3,7 @@
   service:
     name: "{{ security_sshd_name }}"
     state: "{{ security_ssh_restart_handler_state }}"
+  when: security_sshd_state == "started"
 
 - name: reload fail2ban
   service:
